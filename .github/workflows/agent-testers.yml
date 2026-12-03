@@ -517,6 +517,7 @@ jobs:
       - name: Tools (Playwright with WebKit and Chromium, Claude Code)
         run: |
           python3 -m pip install -q playwright pillow
+          python3 -m playwright install-deps webkit chromium
           python3 -m playwright install webkit chromium
           npm install -g --silent @anthropic-ai/claude-code
         env:
