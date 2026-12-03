@@ -92,11 +92,11 @@ on:
 permissions:
   contents: read
   actions: read
-  issues: read   # bug_report: read the issue to reproduce
+  issues: read # bug_report: read the issue to reproduce
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       android: ${{ steps.m.outputs.android }}
       ios: ${{ steps.m.outputs.ios }}
@@ -128,7 +128,7 @@ jobs:
   build-android:
     needs: plan
     if: needs.plan.outputs.android != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
       app_commit: ${{ steps.app_source.outputs.commit || github.sha }}
@@ -141,14 +141,14 @@ jobs:
         with:
           repository: ${{ inputs.source_repo }}
           ref: ${{ inputs.ref }}
-          token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}   # the secret only for a private app repo
+          token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }} # the secret only for a private app repo
           path: src
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
-      - uses: gradle/actions/setup-gradle@v4   # Gradle cache between runs
+      - uses: gradle/actions/setup-gradle@v4 # Gradle cache between runs
         with: { cache-read-only: false }
       - uses: actions/cache@v4
         with:
@@ -162,7 +162,7 @@ jobs:
           BUILD_ARGS: ${{ inputs.build_args }}
           BUILD_ARGS_SECRET: ${{ secrets.BUILD_ARGS }}
           ARTIFACT: ${{ inputs.apk_path }}
-          FRAMEWORK: ${{ inputs.framework }}   # through env, like the others: ${{ }} in run: is shell
+          FRAMEWORK: ${{ inputs.framework }} # through env, like the others: ${{ }} in run: is shell
         run: bash scripts/build/android.sh "$APP_DIR" "$FRAMEWORK"
       # Public: which source was built and the hash of the APK, nothing from inside it
       - name: What was built
@@ -202,12 +202,12 @@ jobs:
         with:
           repository: ${{ inputs.source_repo }}
           ref: ${{ inputs.ref }}
-          token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}   # the secret only for a private app repo
+          token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }} # the secret only for a private app repo
           path: src
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - uses: actions/setup-java@v4   # Kotlin Multiplatform builds call Gradle from Xcode
+      - uses: actions/setup-java@v4 # Kotlin Multiplatform builds call Gradle from Xcode
         with: { distribution: temurin, java-version: "17" }
       - name: Latest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
@@ -225,8 +225,8 @@ jobs:
           BUILD_ARGS: ${{ inputs.build_args }}
           BUILD_ARGS_SECRET: ${{ secrets.BUILD_ARGS }}
           ARTIFACT: ${{ inputs.ios_app_path }}
-          IOS_SCHEME: ${{ vars.IOS_SCHEME }}   # optional repo variable, for projects with several schemes
-          FRAMEWORK: ${{ inputs.framework }}   # through env, like the others: ${{ }} in run: is shell
+          IOS_SCHEME: ${{ vars.IOS_SCHEME }} # optional repo variable, for projects with several schemes
+          FRAMEWORK: ${{ inputs.framework }} # through env, like the others: ${{ }} in run: is shell
         run: bash scripts/build/ios.sh "$APP_DIR" "$FRAMEWORK"
       - name: Encrypt .app
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
@@ -245,16 +245,16 @@ jobs:
 
   android:
     needs: [plan, build-android]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 10   # model usage: see "Costs and limits" in the README
+      max-parallel: 10 # model usage: see "Costs and limits" in the README
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
+        with: { persist-credentials: false } # no token in .git/config: the agent reads text the app wrote
       - uses: actions/download-artifact@v4
         with: { name: app-android }
       - name: Decrypt APK
@@ -367,7 +367,13 @@ jobs:
       - name: Replays, public (replay_traces)
         if: always() && inputs.replay_traces != ''
         uses: actions/upload-artifact@v4
-        with: { name: "replays-${{ matrix.persona }}", path: "results/${{ matrix.persona }}/replays.json", if-no-files-found: ignore, retention-days: 90 }
+        with:
+          {
+            name: "replays-${{ matrix.persona }}",
+            path: "results/${{ matrix.persona }}/replays.json",
+            if-no-files-found: ignore,
+            retention-days: 90,
+          }
       # The agent can Write (and the app's build code can write) to the workspace, and this step
       # runs a script by name afterwards: put the trusted scripts and the public key back first.
       - name: Restore the workflow's own scripts
@@ -378,7 +384,12 @@ jobs:
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
+        with:
+          {
+            name: "results-${{ matrix.persona }}",
+            path: results.enc/,
+            retention-days: 14,
+          }
 
   ios:
     needs: [plan, build-ios]
@@ -386,12 +397,12 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 5   # free plan: 5 macOS jobs at once
+      max-parallel: 5 # free plan: 5 macOS jobs at once
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.ios) }}
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
+        with: { persist-credentials: false } # no token in .git/config: the agent reads text the app wrote
       - uses: actions/download-artifact@v4
         with: { name: app-ios }
       - name: Decrypt .app
@@ -483,26 +494,34 @@ jobs:
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
+        with:
+          {
+            name: "results-${{ matrix.persona }}",
+            path: results.enc/,
+            retention-days: 14,
+          }
 
   web:
     needs: plan
     if: needs.plan.outputs.web != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 10   # model usage: see "Costs and limits" in the README
+      max-parallel: 10 # model usage: see "Costs and limits" in the README
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.web) }}
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
+        with: { persist-credentials: false } # no token in .git/config: the agent reads text the app wrote
       - name: Tools (Playwright with WebKit and Chromium, Claude Code)
         run: |
-          python3 -m pip install -q playwright==1.60.0 pillow
-          python3 -m playwright install --with-deps webkit chromium > /dev/null
-          npm install -g --silent @anthropic-ai/claude-code
+          python3 -m pip install -q playwright pillow
+          python3 -m playwright install webkit chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: /tmp/playwright-browsers
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 0
+        npm install -g --silent @anthropic-ai/claude-code
 
       # The browser also blocks these hosts itself (scripts/web/browser.py), but its routes miss the
       # target of a redirect: /etc/hosts and the firewall close that gap, like on the other runners.
@@ -555,4 +574,9 @@ jobs:
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
+        with:
+          {
+            name: "results-${{ matrix.persona }}",
+            path: results.enc/,
+            retention-days: 14,
+          }
